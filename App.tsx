@@ -1,30 +1,30 @@
 // App.tsx — Root entry point
-// Replace the default App.tsx in your React Native project with this file
-
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import AppNavigator from './src/navigation/AppNavigator';
-import mobileAds,{MaxAdContentRating}  from 'react-native-google-mobile-ads';
-import { useEffect } from 'react';
-export default function App() {
+import mobileAds, { MaxAdContentRating } from 'react-native-google-mobile-ads';
+import { AdsContext } from './src/context/AdsContext';
 
-useEffect(() => {
-  mobileAds()
-    .setRequestConfiguration({
-      maxAdContentRating: MaxAdContentRating.PG,
-      testDeviceIdentifiers: ['56C0CC12E9B8A8AE0ED2E8B0B3CF63B4'],
-    })
-    .then(() => mobileAds().initialize())
-    .then(adapterStatuses => {
-      console.log('✅ MobileAds ready:', JSON.stringify(adapterStatuses));
-    })
-    .catch(err => {
-      console.log('❌ MobileAds error:', err);
-    });
-}, []);
+export default function App() {
+  const [adsReady, setAdsReady] = useState(false);
+
+  useEffect(() => {
+    const fallback = setTimeout(() => setAdsReady(true), 5000);
+    mobileAds()
+      .initialize()
+      .then(() => {
+        clearTimeout(fallback);
+        setAdsReady(true);
+        if (__DEV__) mobileAds().openAdInspector();
+      })
+      .catch(() => { clearTimeout(fallback); setAdsReady(true); });
+  }, []);
+
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <AppNavigator />
-    </GestureHandlerRootView>
+    <AdsContext.Provider value={{ adsReady }}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AppNavigator />
+      </GestureHandlerRootView>
+    </AdsContext.Provider>
   );
 }

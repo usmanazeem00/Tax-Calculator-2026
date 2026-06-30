@@ -13,7 +13,8 @@ import {
 } from '../utils/taxUtils';
 import { colors, spacing, radius, typography } from '../theme';
 import { BANNER_AD_UNIT_ID } from '../config/ads';
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
+import { useAdsReady } from '../context/AdsContext';
 
 type IncomeType = 'salaried' | 'business';
 type Period = 'annual' | 'monthly';
@@ -28,10 +29,12 @@ export default function IncomeTaxScreen() {
   const [result, setResult]           = useState<any>(null);
   const scrollRef = useRef<ScrollView>(null);
   const resultY = useRef(0);
-  const unitId = "ca-app-pub-3940256099942/9214589741"; // Test ad unit ID
 
-  const [adLoaded, setAdLoaded] = useState(true);
-  
+  const adsReady = useAdsReady();
+  const [adKey, setAdKey] = useState(0);
+  const [adState, setAdState] = useState('INIT');
+  const [nonPersonalized, setNonPersonalized] = useState(false);
+
   const set = (k: keyof typeof EMPTY, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const calculate = () => {
@@ -198,43 +201,29 @@ export default function IncomeTaxScreen() {
             <InfoText>9% surcharge on income above Rs 10m abolished from TY2027</InfoText>
           </InfoCard>
 
-{adLoaded ? (
-<BannerAd
-  unitId={"ca-app-pub-4634230561946970/2269371420"}
-  size={BannerAdSize.ADAPTIVE_BANNER}
-  requestOptions={{}}
-  onAdLoaded={() => {setAdLoaded(true); console.log('✅ Ad loaded!')}}
-  onAdFailedToLoad={(e) => {
-    setAdLoaded(false);
-    console.log('❌ Ad failed:', e.message)}}
-/>
-  
-) : (
-  <Text style={{ textAlign: 'center', color: colors.ink400, fontSize: 12 }}>
-    Ad not available
-  </Text>
-)}
-
-          {/* {adLoaded && (
-<BannerAd
-  unitId={__DEV__ ? TestIds.ADAPTIVE_BANNER : "ca-app-pub-4634230561946970/6773356122"}
-  size={BannerAdSize.ADAPTIVE_BANNER}
-  requestOptions={{}}
-  onAdLoaded={() => {console.log('✅ Ad loaded!')
-    setAdLoaded(true)}
-  }
-  onAdFailedToLoad={(e) => {
-    setAdLoaded(false);
-    console.log('❌ Ad failed:', e.message)}}
-/>
-)}
-{!adLoaded && (
-  <Text style={{ textAlign: 'center', color: colors.ink400, fontSize: 12 }}>
-    Ad not available
-  </Text>
-)} */}
-
-
+          <View style={styles.adContainer}>
+            <Text style={styles.adDiag}>{`adsReady=${adsReady} adState=${adState}`}</Text>
+            {adsReady ? (
+              <BannerAd
+                key={adKey}
+                unitId={BANNER_AD_UNIT_ID}
+                size={BannerAdSize.BANNER}
+                requestOptions={{ requestNonPersonalizedAdsOnly: nonPersonalized }}
+                onAdLoaded={() => setAdState(`LOADED nonPersonalized=${nonPersonalized}`)}
+                onAdFailedToLoad={e => {
+                  setAdState(`FAILED:${(e as any).code}`);
+                  if (!nonPersonalized) {
+                    setNonPersonalized(true);
+                    setAdKey(k => k + 1);
+                  } else {
+                    setTimeout(() => setAdKey(k => k + 1), 30_000);
+                  }
+                }}
+              />
+            ) : (
+              <Text style={styles.adDiag}>waiting for SDK init...</Text>
+            )}
+          </View>
 
           <View style={{ height: spacing.xl }} />
         </View>
@@ -337,4 +326,6 @@ const styles = StyleSheet.create({
   },
   tableData: { flex: 1, fontSize: 12, color: colors.ink700 },
   tableNote: { fontSize: 11, color: colors.ink400, marginTop: 8, textAlign: 'right' },
+  adContainer: { alignItems: 'center', marginTop: spacing.md, minHeight: 60, borderWidth: 1, borderColor: colors.ink200 },
+  adDiag: { fontSize: 10, color: colors.ink400 },
 });
